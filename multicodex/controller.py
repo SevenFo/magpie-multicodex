@@ -16,6 +16,7 @@ import urllib.request
 
 from runtime import atomic, read_json, regular, save_json
 from cxi_bundle import install as install_cxi, register_alias, remove_alias
+import codex_import
 
 PACKAGE = Path(__file__).resolve().parents[1]
 BEGIN, END = "# >>> multicodex >>>", "# <<< multicodex <<<"
@@ -63,6 +64,7 @@ class Controller:
         self.db_path = self.config/"multicodex/state.json"
         self.registry_path = self.config/"plugins.json"
         self.db = read_json(self.db_path, {"version": 1, "instances": [], "receipts": {}})
+        self.reply = None
 
     def save(self):
         save_json(self.db_path, self.db)
@@ -215,6 +217,25 @@ class Controller:
             save_json(self.registry_path, registry)
             self.db["instances"].append(entry)
             return "Added "+name
+        if action == "sessions":
+            sessions = codex_import.list_sessions(self)
+            self.reply = {"sessions": sessions}
+            return f"Found {len(sessions)} sessions"
+        if action == "import":
+            result = codex_import.import_session(
+                self,
+                args.get("target", ""),
+                source_id=args.get("sourceId", ""),
+                source_path=args.get("sourcePath", ""),
+                mode=args.get("mode", "convert"),
+                lang=args.get("lang", "en"),
+            )
+            self.save()
+            self.reply = result
+            if result["mode"] == "convert":
+                suffix = " (already imported)" if result.get("reused") else ""
+                return f"Imported session {result['sourceId']} as {result['id']}{suffix}"
+            return f"Prepared a new session for {result['sourceId']}"
         entry = self.find(args.get("id"))
         if action == "rename":
             name = display_name(args.get("name", ""))
@@ -286,8 +307,11 @@ class Controller:
             result = self.db["receipts"].get(rid)
             if not result:
                 try:
+                    self.reply = None
                     message = self.apply(request) if request else "Ready"
                     result = {"id": rid, "ok": True, "message": message}
+                    if self.reply is not None:
+                        result["data"] = self.reply
                 except Exception as error:
                     result = {"id": rid, "ok": False, "message": str(error)[:500]}
                 self.db["receipts"][rid] = result
