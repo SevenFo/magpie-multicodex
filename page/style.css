@@ -59,6 +59,7 @@ input[type="checkbox"] { width: 14px; height: 14px; flex: none; margin: 0; accen
 .dialog-actions { min-height: 48px; justify-content: flex-end; padding: 0 18px; border-top: 1px solid var(--magpie-line); }
 .dialog-actions.inline { min-height: 0; padding: 0; border-top: 0; justify-content: flex-start; }
 #importer { width: min(560px, calc(100vw - 32px)); }
+#import-refresh { margin-right: auto; }
 .import-fields { gap: 12px; }
 .import-note { margin: 0; padding: 9px 10px; border-radius: 8px; background: var(--cxi-pill); color: var(--magpie-muted); font-size: 12px; line-height: 1.45; }
 .import-status { margin: 0; font-size: 12px; color: var(--magpie-muted); overflow-wrap: anywhere; }

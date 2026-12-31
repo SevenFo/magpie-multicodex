@@ -1,9 +1,9 @@
 const $ = id => document.getElementById(id);
 let state = { instances: [], models: [] }, busy = false, editing = null, lastSubmit = 0;
 let text, lang;
-let importSessions = [], importPicked = null;
-const en = { subtitle: "Independent Codex homes, managed together.", refresh: "Refresh", add: "Add instance", defaultLabel: "Default Codex", defaultNote: "Manage in Magpie: Agents → Codex", empty: "Add a CODEX_HOME directory to get started.", footer: "Model selections take effect the next time the instance starts.", model: "Model", choose: "Choose a model…", managed: "Magpie on", original: "Original config", rename: "Rename", remove: "Remove", name: "Name", create: "Create the directory if it does not exist", cancel: "Cancel", save: "Save", working: "Updating…", timeout: "The backend has not answered yet. Refresh in a moment.", pending: "Another operation is still running.", removeAsk: "Remove this instance from MultiCodex? Its files and sessions will stay.", importOpen: "Import session", importTitle: "Import a Codex session", importTarget: "Target instance", importTargetPick: "Choose an instance…", importSource: "Recent sessions", importSourceLoading: "Reading recent sessions…", importSourcePick: "Choose a session…", importSourceEmpty: "No Codex sessions found", importId: "Session ID", importIdPlaceholder: "Paste a session UUID, or choose one above", importPrompt: "Start a new session with a fixed init prompt instead of converting the history", importNoteConvert: "Creates a new Codex session in the target instance, like Magpie's “Continue in another agent”: messages, tool calls and images are kept; encrypted reasoning is dropped.", importNotePrompt: "Writes a Markdown transcript into the target instance and returns a command that starts a new session with a fixed init prompt to read it.", importRun: "Import", importWorking: "Importing…", importNoInstance: "Add an instance before importing.", importNeedsTarget: "Choose a target instance.", importNeedsId: "Choose a session or paste its session ID.", importDone: "Imported as a new session:", importReused: "Already imported; reusing the earlier session:", importPrepared: "Prepared a command for a new session.", importResumeHint: "Copy and run this command to continue:", importCopy: "Copy command", importCopied: "Copied", importFailed: "The import did not finish." };
-const zh = { subtitle: "不同配置的 Codex，放在一起管理。", refresh: "刷新", add: "添加实例", defaultLabel: "主 Codex", defaultNote: "在 Magpie「Agent → Codex」中管理", empty: "添加一个 CODEX_HOME 目录，即可开始管理。", footer: "模型选择在下次启动实例时生效。", model: "模型", choose: "选择模型…", managed: "Magpie 接管", original: "使用原配置", rename: "重命名", remove: "移除", name: "名称", create: "目录不存在时创建", cancel: "取消", save: "保存", working: "正在更新…", timeout: "后台暂未返回，请稍后刷新。", pending: "另一个操作正在处理中。", removeAsk: "从 MultiCodex 中移除此实例？配置文件和会话仍会保留。", importOpen: "导入会话", importTitle: "导入 Codex 会话", importTarget: "目标实例", importTargetPick: "选择实例…", importSource: "最近的会话", importSourceLoading: "正在读取最近的会话…", importSourcePick: "选择会话…", importSourceEmpty: "没有可导入的 Codex 会话", importId: "会话 ID", importIdPlaceholder: "粘贴会话 UUID，或在上方选择", importPrompt: "用新会话读取已有会话（固定 init prompt，不转换历史）", importNoteConvert: "在目标实例中生成新的 Codex 会话，和 Magpie「换 Agent 继续」相同：保留对话、工具调用和图片，丢弃加密的推理内容。", importNotePrompt: "在目标实例中生成 Markdown 对话记录，并给出启动新会话的命令；新会话会用固定 init prompt 先读取它。", importRun: "导入", importWorking: "正在导入…", importNoInstance: "请先添加实例再导入。", importNeedsTarget: "请选择目标实例。", importNeedsId: "请选择会话或粘贴会话 ID。", importDone: "已导入为新会话：", importReused: "此前已导入，复用已有会话：", importPrepared: "已准备新会话的启动命令。", importResumeHint: "复制并运行下面的命令继续：", importCopy: "复制命令", importCopied: "已复制", importFailed: "导入没有完成。" };
+let importSessions = [], importPicked = null, importLoaded = false;
+const en = { subtitle: "Independent Codex homes, managed together.", refresh: "Refresh", add: "Add instance", defaultLabel: "Default Codex", defaultNote: "Manage in Magpie: Agents → Codex", empty: "Add a CODEX_HOME directory to get started.", footer: "Model selections take effect the next time the instance starts.", model: "Model", choose: "Choose a model…", managed: "Magpie on", original: "Original config", rename: "Rename", remove: "Remove", name: "Name", create: "Create the directory if it does not exist", cancel: "Cancel", save: "Save", working: "Updating…", timeout: "The backend has not answered yet. Refresh in a moment.", pending: "Another operation is still running.", removeAsk: "Remove this instance from MultiCodex? Its files and sessions will stay.", importOpen: "Import session", importTitle: "Import a Codex session", importTarget: "Target instance", importTargetPick: "Choose an instance…", importSource: "Recent sessions", importSourceLoading: "Reading recent sessions…", importSourcePick: "Choose a session…", importSourceEmpty: "No Codex sessions found", importRefresh: "Refresh list", importId: "Session ID", importIdPlaceholder: "Paste a session UUID, or choose one above", importPrompt: "Start a new session with a fixed init prompt instead of converting the history", importNoteConvert: "Creates a new Codex session in the target instance, like Magpie's “Continue in another agent”: messages, tool calls and images are kept; encrypted reasoning is dropped.", importNotePrompt: "Writes a Markdown transcript into the target instance and returns a command that starts a new session with a fixed init prompt to read it.", importRun: "Import", importWorking: "Importing…", importNoInstance: "Add an instance before importing.", importNeedsTarget: "Choose a target instance.", importNeedsId: "Choose a session or paste its session ID.", importDone: "Imported as a new session:", importReused: "Already imported; reusing the earlier session:", importPrepared: "Prepared a command for a new session.", importResumeHint: "Copy and run this command to continue:", importCopy: "Copy command", importCopied: "Copied", importFailed: "The import did not finish." };
+const zh = { subtitle: "不同配置的 Codex，放在一起管理。", refresh: "刷新", add: "添加实例", defaultLabel: "主 Codex", defaultNote: "在 Magpie「Agent → Codex」中管理", empty: "添加一个 CODEX_HOME 目录，即可开始管理。", footer: "模型选择在下次启动实例时生效。", model: "模型", choose: "选择模型…", managed: "Magpie 接管", original: "使用原配置", rename: "重命名", remove: "移除", name: "名称", create: "目录不存在时创建", cancel: "取消", save: "保存", working: "正在更新…", timeout: "后台暂未返回，请稍后刷新。", pending: "另一个操作正在处理中。", removeAsk: "从 MultiCodex 中移除此实例？配置文件和会话仍会保留。", importOpen: "导入会话", importTitle: "导入 Codex 会话", importTarget: "目标实例", importTargetPick: "选择实例…", importSource: "最近的会话", importSourceLoading: "正在读取最近的会话…", importSourcePick: "选择会话…", importSourceEmpty: "没有可导入的 Codex 会话", importRefresh: "刷新列表", importId: "会话 ID", importIdPlaceholder: "粘贴会话 UUID，或在上方选择", importPrompt: "用新会话读取已有会话（固定 init prompt，不转换历史）", importNoteConvert: "在目标实例中生成新的 Codex 会话，和 Magpie「换 Agent 继续」相同：保留对话、工具调用和图片，丢弃加密的推理内容。", importNotePrompt: "在目标实例中生成 Markdown 对话记录，并给出启动新会话的命令；新会话会用固定 init prompt 先读取它。", importRun: "导入", importWorking: "正在导入…", importNoInstance: "请先添加实例再导入。", importNeedsTarget: "请选择目标实例。", importNeedsId: "请选择会话或粘贴会话 ID。", importDone: "已导入为新会话：", importReused: "此前已导入，复用已有会话：", importPrepared: "已准备新会话的启动命令。", importResumeHint: "复制并运行下面的命令继续：", importCopy: "复制命令", importCopied: "已复制", importFailed: "导入没有完成。" };
 
 function element(tag, content, className) {
   const e = document.createElement(tag);
@@ -126,7 +126,7 @@ async function loadImportSessions() {
   const loading = element("option", text.importSourceLoading);
   loading.value = "";
   select.replaceChildren(loading);
-  importSessions = []; importPicked = null;
+  importSessions = []; importPicked = null; importLoaded = false;
   const result = await send("sessions", {}, true);
   if (result === null) {
     select.replaceChildren(element("option", text.importSourceEmpty));
@@ -139,6 +139,26 @@ async function loadImportSessions() {
     return;
   }
   importSessions = result.data?.sessions || [];
+  importLoaded = true;
+  fillImportSessions();
+}
+function openImport() {
+  importPicked = null;
+  $("import-id").value = "";
+  $("import-id").placeholder = text.importIdPlaceholder;
+  $("import-prompt").checked = false;
+  $("import-result").hidden = true;
+  $("import-command").textContent = "";
+  $("import-status").textContent = state.instances.length ? "" : text.importNoInstance;
+  $("import-status").className = state.instances.length ? "import-status" : "import-status error";
+  renderImportTargets();
+  updateImportNote();
+  $("importer").showModal();
+  if (importLoaded) fillImportSessions();
+  else loadImportSessions();
+}
+function fillImportSessions() {
+  const select = $("import-source");
   select.replaceChildren();
   if (!importSessions.length) {
     const empty = element("option", text.importSourceEmpty);
@@ -150,20 +170,6 @@ async function loadImportSessions() {
   pick.value = "";
   select.append(pick);
   importSessions.forEach((session, index) => select.append(sessionOption(session, index)));
-}
-function openImport() {
-  importSessions = []; importPicked = null;
-  $("import-id").value = "";
-  $("import-id").placeholder = text.importIdPlaceholder;
-  $("import-prompt").checked = false;
-  $("import-result").hidden = true;
-  $("import-command").textContent = "";
-  $("import-status").textContent = state.instances.length ? "" : text.importNoInstance;
-  $("import-status").className = state.instances.length ? "import-status" : "import-status error";
-  renderImportTargets();
-  updateImportNote();
-  $("importer").showModal();
-  loadImportSessions();
 }
 async function copyText(value) {
   try {
@@ -206,10 +212,11 @@ async function runImport() {
 magpie.ready.then(async () => {
   lang = magpie.theme?.lang || navigator.language || "en";
   text = lang.startsWith("zh") ? zh : en;
-  for (const [id, key] of Object.entries({ subtitle: "subtitle", refresh: "refresh", add: "add", "import-open": "importOpen", "default-label": "defaultLabel", "default-note": "defaultNote", empty: "empty", footer: "footer", "name-label": "name", "create-label": "create", cancel: "cancel", save: "save", "import-title": "importTitle", "import-target-label": "importTarget", "import-source-label": "importSource", "import-id-label": "importId", "import-prompt-label": "importPrompt", "import-run": "importRun", "import-cancel": "cancel", "import-copy": "importCopy" })) $(id).textContent = text[key];
+  for (const [id, key] of Object.entries({ subtitle: "subtitle", refresh: "refresh", add: "add", "import-open": "importOpen", "default-label": "defaultLabel", "default-note": "defaultNote", empty: "empty", footer: "footer", "name-label": "name", "create-label": "create", cancel: "cancel", save: "save", "import-title": "importTitle", "import-target-label": "importTarget", "import-source-label": "importSource", "import-id-label": "importId", "import-prompt-label": "importPrompt", "import-run": "importRun", "import-cancel": "cancel", "import-copy": "importCopy", "import-refresh": "importRefresh" })) $(id).textContent = text[key];
   $("add").addEventListener("click", () => edit());
   $("refresh").addEventListener("click", () => send("refresh"));
   $("import-open").addEventListener("click", openImport);
+  $("import-refresh").addEventListener("click", loadImportSessions);
   $("import-cancel").addEventListener("click", () => $("importer").close());
   $("import-run").addEventListener("click", runImport);
   $("import-prompt").addEventListener("change", updateImportNote);
