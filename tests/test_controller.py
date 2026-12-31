@@ -1,4 +1,5 @@
 import contextlib
+import fcntl
 import hashlib
 import http.server
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -123,6 +125,55 @@ class ControllerTests(unittest.TestCase):
         self.c.apply({"action": "toggle", "args": {"id": entry["id"], "enabled": False}})
         self.c.apply({"action": "toggle", "args": {"id": entry["id"], "enabled": True}})
         self.assertEqual(read_json(Path(entry["state"]))["model"], "example/deep")
+
+    def test_refresh_keeps_the_last_page_result(self):
+        last = {"id": "req_12345678", "ok": True, "message": "Imported", "data": {"id": "fixture"}}
+        registry = self.c.registry()
+        self.c.own_entry(registry)["options"] = {"schema": 1, "state": self.c.snapshot(), "result": last}
+        save_json(self.c.registry_path, registry)
+        before = self.c.registry_path.read_text()
+        self.c.process(refresh=True)
+        options = self.c.own_entry(self.c.registry())["options"]
+        self.assertEqual(options["result"], last)
+        self.assertEqual(self.c.registry_path.read_text(), before)
+
+    def test_watcher_detaches_into_its_own_session(self):
+        if os.name == "nt":
+            return
+        config = self.root/"watch-config"
+        save_json(config/"plugins.json", {"plugins": [{"spec": str(SOURCE)}]})
+        home = self.root/"watch-home"
+        home.mkdir()
+        proc = subprocess.Popen(
+            [sys.executable, str(SOURCE/"multicodex/controller.py"), "--config", str(config),
+             "--package", str(SOURCE), "watch"],
+            env={**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(config.parent),
+                 "MULTICODEX_NO_LAUNCHER": "1", "CXI_ROOT": str(self.root/"watch-cxi")},
+        )
+        try:
+            proc.wait(timeout=5)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        lock = config/"multicodex/watcher.lock"
+        pid = None
+        for _ in range(80):
+            try:
+                pid = int(lock.read_text().strip())
+                break
+            except (OSError, ValueError):
+                time.sleep(.05)
+        self.assertIsNotNone(pid)
+        try:
+            self.assertNotEqual(os.getsid(pid), os.getsid(0))
+            with lock.open("a+") as file:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            try:
+                os.kill(pid, 15)
+            except ProcessLookupError:
+                pass
 
     def test_managed_hook_preserves_args_and_normal_start_marker(self):
         binaries = self.root / "bin"

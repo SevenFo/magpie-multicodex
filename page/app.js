@@ -44,7 +44,7 @@ function render() {
     const remove = element("button", text.remove, "quiet"); remove.type = "button"; remove.addEventListener("click", () => send("remove", { id: item.id }));
     actions.append(rename, remove); bottom.append(actions); card.append(bottom); $("instances").append(card);
   }
-  document.querySelectorAll("button,select").forEach(e => { e.disabled = busy; });
+  document.querySelectorAll("button,select").forEach(e => { e.disabled = busy && e.id !== "import-cancel"; });
 }
 function edit(item = null) {
   editing = item;
@@ -128,6 +128,11 @@ async function loadImportSessions() {
   select.replaceChildren(loading);
   importSessions = []; importPicked = null;
   const result = await send("sessions", {}, true);
+  if (result === null) {
+    select.replaceChildren(element("option", text.importSourceEmpty));
+    importError(text.pending);
+    return;
+  }
   if (!result?.ok) {
     select.replaceChildren(element("option", text.importSourceEmpty));
     importError(result?.message || text.importFailed);
@@ -182,6 +187,7 @@ async function runImport() {
   };
   if (importPicked && importPicked.id === identity) args.sourcePath = importPicked.path;
   const result = await send("import", args, true);
+  if (result === null) return importError(text.pending);
   if (!result?.ok) return importError(result?.message || text.importFailed);
   const data = result.data || {};
   const headline = data.mode === "prompt"

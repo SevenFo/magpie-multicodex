@@ -320,9 +320,21 @@ class Controller:
             state = self.snapshot()
             registry = self.registry()
             own = self.own_entry(registry)
-            current = own.get("options", {}).get("request")
+            current_options = own.get("options") or {}
+            current = current_options.get("request")
             if current and current.get("id") != rid:
                 return
+            if request is None:
+                # Keep the last action's result through a refresh: a page
+                # may still be reading it, and writing "Ready" over it would
+                # look like a plugin change and restart the Bun host.
+                previous = current_options.get("result")
+                if isinstance(previous, dict) and previous and previous.get("id") != "initial":
+                    result = previous
+                if (current_options.get("schema") == 1
+                        and current_options.get("state") == state
+                        and current_options.get("result") == result):
+                    return
             own["options"] = {"schema": 1, "state": state, "result": result}
             save_json(self.registry_path, registry)
 
@@ -330,7 +342,7 @@ class Controller:
         self.db_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         lock = self.db_path.parent/"watcher.lock"
         regular(lock)
-        with lock.open("a") as file:
+        with lock.open("a+") as file:
             os.chmod(lock, 0o600)
             for _ in range(20):
                 try:
@@ -338,6 +350,10 @@ class Controller:
                     break
                 except BlockingIOError: time.sleep(.1)
             else: return
+            file.seek(0)
+            file.truncate()
+            file.write(str(os.getpid())+"\n")
+            file.flush()
             source = self.package/"multicodex/controller.py"
             version = source.stat().st_mtime_ns
             previous = None
@@ -366,6 +382,17 @@ def main():
     commands.add_parser("watch")
     commands.add_parser("list")
     args = parser.parse_args()
+    # A page option write restarts the Bun host, and Magpie ends the host's
+    # whole session with it. Run the watcher in a session of its own so
+    # page-only use keeps answering through host restarts and backoff.
+    if args.command == "watch" and os.name != "nt" and os.environ.get("MULTICODEX_WATCHER_DETACHED") != "1":
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True, close_fds=True,
+            env={**os.environ, "MULTICODEX_WATCHER_DETACHED": "1"},
+        )
+        return
     controller = Controller(args.config, args.package)
     if args.command == "process":
         controller.process()
